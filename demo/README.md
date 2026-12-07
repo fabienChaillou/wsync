@@ -231,3 +231,71 @@ curl -s localhost:8080/workflows/<workflow_id>
 ```
 
 Si tu fais le POST alors que le worker est arrêté, le workflow démarre quand même. Il reste en `Running` sans avancer, puis reprend dès que le worker se relance. C'est ce qui te garantit la séquence même si un déploiement ou un crash arrive au milieu.
+
+---
+
+### read workflow status
+
+Il y a trois façons de récupérer le résultat d'un workflow terminé, selon l'endroit d'où tu interroges Temporal.
+
+### 1. Depuis Go avec le SDK (ce que fait déjà ton `cmd/server`)
+
+```go
+// 1) Vérifier l'état (non bloquant)
+desc, err := c.DescribeWorkflowExecution(ctx, workflowID, "") // runID "" = dernier run
+status := desc.GetWorkflowExecutionInfo().GetStatus()       // RUNNING, COMPLETED, FAILED...
+
+// 2) Lire le résultat
+var res workflows.OrchestratorResult
+err = c.GetWorkflow(ctx, workflowID, "").Get(ctx, &res)
+```
+
+- Sur un workflow terminé, `Get` répond tout de suite. Il lit le résultat dans l'événement de fin enregistré dans l'historique et le décode dans ta struct.
+- Sur un workflow encore `Running`, `Get` **bloque jusqu'à la fin**. Il faut donc d'abord vérifier le statut avec `Describe`, comme dans ton handler GET.
+- Si le workflow a échoué, `Get` renvoie l'erreur : le message, le type, et la cause si c'est un child qui a échoué.
+
+Pour le résultat brut, sans struct Go, tu peux lire le dernier événement de l'historique :
+
+```go
+iter := c.GetWorkflowHistory(ctx, workflowID, "", false,
+	enumspb.HISTORY_EVENT_FILTER_TYPE_CLOSE_EVENT) // uniquement l'event de fin
+for iter.HasNext() {
+	ev, _ := iter.Next()
+	if attrs := ev.GetWorkflowExecutionCompletedEventAttributes(); attrs != nil {
+		for _, p := range attrs.GetResult().GetPayloads() {
+			fmt.Println(string(p.GetData())) // JSON brut
+		}
+	}
+}
+```
+
+### 2. En ligne de commande avec `temporal`
+
+```bash
+temporal workflow describe -w orchestrator-173...    # statut, dates, résultat
+temporal workflow result   -w orchestrator-173...    # juste le résultat
+temporal workflow show     -w orchestrator-173...    # tout l'historique
+temporal workflow list -q 'WorkflowType="OrchestratorWorkflow" AND ExecutionStatus="Completed"'
+```
+
+C'est pratique pour débugger. Il y a aussi l'UI web du dev server sur `http://localhost:8233`.
+
+### 3. En HTTP/REST directement, sans SDK
+
+Les versions récentes du serveur Temporal exposent aussi une API HTTP. Sur le dev server, elle est en général sur le port 7243 :
+
+```bash
+# Describe (statut)
+curl -s localhost:7243/api/v1/namespaces/default/workflows/orchestrator-173...
+
+# Historique (le résultat est dans le dernier event)
+curl -s localhost:7243/api/v1/namespaces/default/workflows/orchestrator-173.../history
+```
+
+Le résultat y est encodé en base64 dans `payloads[].data`, donc il faut le décoder. Vérifie le port et les chemins exacts avec ta version du serveur. En pratique, pour une app Go, le SDK est plus simple.
+
+### À savoir : la rétention
+
+Temporal ne garde un workflow terminé, avec son résultat, que pendant la **durée de rétention du namespace**. Une fois ce délai passé, `Describe` et `Get` renvoient `NotFound`. Si tes clients doivent pouvoir lire le résultat longtemps après, tu as deux options :
+- augmenter la rétention, par exemple `temporal operator namespace update -n default --retention 30d` ;
+- ou mieux : écrire le résultat dans ta propre base, avec une activity en fin d'`OrchestratorWorkflow`. Ton endpoint GET lit alors ta base pour les workflows terminés, et Temporal seulement pour ceux en cours.
