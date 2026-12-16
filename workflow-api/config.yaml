@@ -1,0 +1,26 @@
+# Aucun secret ici : mots de passe et tokens viennent de Vault.
+server:
+  port: 8888
+  shutdownTimeout: 15s
+
+database:
+  host: localhost
+  port: 5432
+  name: workflow_api
+  user: workflow_api
+  sslMode: disable # verify-full en production
+
+vault:
+  address: http://localhost:8200
+  mount: secret # moteur KV v2
+  # Vide : utilise VAULT_TOKEN (développement). Sinon AppRole, avec le
+  # secret_id dans la variable d'environnement VAULT_SECRET_ID.
+  roleId: ""
+  databaseSecret: workflow-api/database # clé "password"
+  tokensSecret: workflow-api/tokens # une clé par appelant : admin, team-a...
+
+temporal:
+  address: localhost:7233
+
+relaunch:
+  interval: 30s # reprise des workflows restés "pending"

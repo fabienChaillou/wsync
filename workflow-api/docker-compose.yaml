@@ -1,0 +1,14 @@
+# Dépendances de développement. Temporal : "temporal server start-dev".
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: workflow_api
+      POSTGRES_PASSWORD: dev-password
+      POSTGRES_DB: workflow_api
+    ports: ["127.0.0.1:5432:5432"]
+  vault:
+    image: hashicorp/vault:1.20
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: dev-root
+    ports: ["127.0.0.1:8200:8200"]
