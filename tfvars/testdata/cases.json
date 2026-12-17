@@ -1,0 +1,71 @@
+[
+  {
+    "name": "types simples",
+    "variables": [
+      { "name": "enabled", "value": "True" },
+      { "name": "debug", "value": "False" },
+      { "name": "owner", "value": "None" },
+      { "name": "replicas", "value": "3" },
+      { "name": "ratio", "value": "0.75" },
+      { "name": "region", "value": "eu-west-1" },
+      { "name": "tf_version", "value": "1.10" }
+    ],
+    "want": [
+      "debug      = false",
+      "enabled    = true",
+      "owner      = null",
+      "ratio      = 0.75",
+      "region     = \"eu-west-1\"",
+      "replicas   = 3",
+      "tf_version = \"1.10\""
+    ]
+  },
+  {
+    "name": "listes et tuples",
+    "variables": [
+      { "name": "zones", "value": "['a', 'b', 'c']" },
+      { "name": "ports", "value": "(80, 443)" },
+      { "name": "mixed", "value": "[1, 'deux', True, None]" },
+      { "name": "empty", "value": "[]" }
+    ],
+    "want": [
+      "empty = []",
+      "mixed = [1, \"deux\", true, null]",
+      "ports = [80, 443]",
+      "zones = [\"a\", \"b\", \"c\"]"
+    ]
+  },
+  {
+    "name": "dictionnaire imbriqué",
+    "variables": [
+      { "name": "cluster", "value": "{'name': 'ramen', 'nodes': {'min': 1, 'max': 5}, 'tags': ['prod', 'web']}" }
+    ],
+    "want": [
+      "cluster = {",
+      "  name = \"ramen\"",
+      "  nodes = {",
+      "    max = 5",
+      "    min = 1",
+      "  }",
+      "  tags = [\"prod\", \"web\"]",
+      "}"
+    ]
+  },
+  {
+    "name": "secrets",
+    "variables": [
+      { "name": "secret_a", "value": "ab{}[]cd" },
+      { "name": "secret_b", "value": "{x[9}]$" },
+      { "name": "secret_c", "value": "[p4ss{w0rd}]" },
+      { "name": "secret_d", "value": "a\"b\\c${d}" },
+      { "name": "secret_e", "value": "'[123]'" }
+    ],
+    "want": [
+      "secret_a = \"ab{}[]cd\"",
+      "secret_b = \"{x[9}]$\"",
+      "secret_c = \"[p4ss{w0rd}]\"",
+      "secret_d = \"a\\\"b\\\\c$${d}\"",
+      "secret_e = \"[123]\""
+    ]
+  }
+]
